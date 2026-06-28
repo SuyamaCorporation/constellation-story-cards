@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星座神話 ストーリー カード</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .card-container { perspective: 1000px; }
+  .card-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+    transform-style: preserve-3d;
+  }
+  .card-container.flipped .card-inner { transform: rotateY(180deg); }
+  .card-face {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border-radius: 1rem;
+  }
+  .card-back { transform: rotateY(180deg); }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+  }
+  .star { animation: twinkle 2s ease-in-out infinite; }
+</style>
+</head>
+<body class="bg-gray-950 text-white min-h-screen">
+<div class="max-w-6xl mx-auto px-4 py-8">
+  <div class="text-center mb-8">
+    <h1 class="text-4xl font-bold text-yellow-300 mb-2">✨ 星座神話 ストーリー カード</h1>
+    <p class="text-gray-400">カードをクリックして神話の物語を読もう</p>
+  </div>
+
+  <!-- フィルター -->
+  <div class="bg-gray-800/60 rounded-2xl p-4 mb-6 flex flex-wrap gap-4 justify-center items-center">
+    <div class="flex gap-2 items-center">
+      <span class="text-sm text-gray-400">季節:</span>
+      <button onclick="setFilter('season','all',this)" class="season-btn px-3 py-1 rounded-full bg-indigo-600 text-sm" aria-pressed="true">すべて</button>
+      <button onclick="setFilter('season','春',this)" class="season-btn px-3 py-1 rounded-full border border-gray-600 text-sm hover:bg-indigo-600 transition" aria-pressed="false">🌸 春</button>
+      <button onclick="setFilter('season','夏',this)" class="season-btn px-3 py-1 rounded-full border border-gray-600 text-sm hover:bg-indigo-600 transition" aria-pressed="false">☀️ 夏</button>
+      <button onclick="setFilter('season','秋',this)" class="season-btn px-3 py-1 rounded-full border border-gray-600 text-sm hover:bg-indigo-600 transition" aria-pressed="false">🍁 秋</button>
+      <button onclick="setFilter('season','冬',this)" class="season-btn px-3 py-1 rounded-full border border-gray-600 text-sm hover:bg-indigo-600 transition" aria-pressed="false">❄️ 冬</button>
+    </div>
+    <div class="flex gap-2 items-center">
+      <span class="text-sm text-gray-400">明るさ:</span>
+      <button onclick="setFilter('bright','all',this)" class="bright-btn px-3 py-1 rounded-full bg-indigo-600 text-sm" aria-pressed="true">すべて</button>
+      <button onclick="setFilter('bright','1等星',this)" class="bright-btn px-3 py-1 rounded-full border border-gray-600 text-sm hover:bg-indigo-600 transition" aria-pressed="false">★ 1等星含む</button>
+      <button onclick="setFilter('bright','2等星',this)" class="bright-btn px-3 py-1 rounded-full border border-gray-600 text-sm hover:bg-indigo-600 transition" aria-pressed="false">☆ 2等星含む</button>
+    </div>
+    <div class="flex gap-2 items-center">
+      <span class="text-sm text-gray-400">今夜:</span>
+      <button onclick="filterTonight()" id="tonight-btn" class="px-3 py-1 rounded-full border border-yellow-600 text-yellow-400 text-sm hover:bg-yellow-600 hover:text-white transition" aria-pressed="false">🌙 今夜見られる</button>
+    </div>
+    <div class="flex gap-2 items-center">
+      <span class="text-sm text-gray-400">状態:</span>
+      <button onclick="setFilter('read','all',this)" class="read-btn px-3 py-1 rounded-full bg-indigo-600 text-sm" aria-pressed="true">すべて</button>
+      <button onclick="setFilter('read','unread',this)" class="read-btn px-3 py-1 rounded-full border border-gray-600 text-sm hover:bg-indigo-600 transition" aria-pressed="false">未読のみ</button>
+    </div>
+  </div>
+
+  <!-- カードグリッド -->
+  <div id="cards-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+</div>
+
+<script>
+const CONSTELLATIONS = [
+  { id:'orion', name:'オリオン座', latin:'Orion', english:'Orion', symbol:'⚔️', season:'冬', bright:'1等星', month:[11,12,1,2], story:'ギリシャ神話の偉大な狩人オリオン。海神ポセイドンの息子であり、その強さで天下無双と称えられました。狩りの女神アルテミスに愛されましたが、弟のアポロンが変妬し、遠くの海で泳ぐオリオンをアルテミスに誤って射させました。悲しみに暮れたアルテミスは、オリオンを天空に星座として輝かせ、永遠の命を与えました。', stars:'ベテルギウス・リゲル（両方1等星）', meaning:'狩人' },
+  { id:'scorpius', name:'さそり座', latin:'Scorpius', english:'Scorpius', symbol:'🦂', season:'夏', bright:'1等星', month:[6,7,8], story:'オリオンを倒したことで有名な大サソリ。大地の女神ガイアが誇り高きオリオンを退治するために送り込んだ生き物です。両者の戦いは激しく、ゼウスはオリオンとサソリを天空の反対側に置き、二度と出会わないようにしました。夏の夜空に輝くさそり座はその証拠です。', stars:'アンタレス（1等星・火星の競争相手の意）', meaning:'サソリ' },
+  { id:'leo', name:'しし座', latin:'Leo', english:'Leo', symbol:'🦁', season:'春', bright:'1等星', month:[3,4,5], story:'ヘラクレスの12の難業の最初の相手、ネメアのライオン。鉄の爪と刃も通らない毛皮を持つこの獅子を、ヘラクレスは素手で退治しました。ゼウスはその強さを称え、天空にライオンの星座を刻みました。春の夜空で東の空から登ってくる大きな鎌型の星列が頭部を表します。', stars:'レグルス（1等星・小さな王の意）', meaning:'ライオン' },
+  { id:'virgo', name:'おとめ座', latin:'Virgo', english:'Virgo', symbol:'🌾', season:'春', bright:'1等星', month:[4,5,6], story:'豊穣の女神デメテルとも、正義の女神アストライアとも言われる星座。大地が実りを失った冬は、娘のペルセポネが冥界に連れ去られた時期と重なります。娘が地上に戻ると春が訪れる——このギリシャ神話が四季の起源を説明します。おとめ座のスピカは一番明るい星です。', stars:'スピカ（1等星）', meaning:'乙女' },
+  { id:'cygnus', name:'はくちょう座', latin:'Cygnus', english:'Cygnus', symbol:'🦢', season:'夏', bright:'1等星', month:[7,8,9], story:'ゼウスが白鳥に変身してスパルタ王妃レダと恋に落ちた姿、または太陽神ヘリオスの息子ファエトンを悼んで天に架けた橋とも言われます。天の川に十字を描くように輝き、「北十字」とも呼ばれるこの星座は、夏の夜空を象徴します。デネブは非常に明るい星で地球から数千光年離れています。', stars:'デネブ（1等星）', meaning:'白鳥' },
+  { id:'aquila', name:'わし座', latin:'Aquila', english:'Aquila', symbol:'🦅', season:'夏', bright:'1等星', month:[7,8,9], story:'ゼウスの使いとして神の鷹が主神の雷霆を運ぶ姿です。ある伝説では、ゼウスが若者ガニュメデスを神々の侍酌者にするため、鷹に変身して天界に連れ去ったと言われます。アルタイルは「夏の大三角」を形成する重要な星で、高速自転することで知られています。', stars:'アルタイル（1等星）', meaning:'鷹' },
+  { id:'lyra', name:'こと座', latin:'Lyra', english:'Lyra', symbol:'🎵', season:'夏', bright:'1等星', month:[7,8,9], story:'神々の楽人オルフェウスの竪琴。彼の音楽は岩を動かし、獣を従わせ、冥界の王すら涙させました。妻エウリュディケを失ったオルフェウスは冥界に降り、その音楽でペルセポネを説得しました。帰り際に妻を振り返ってしまい、永遠に失ったオルフェウスの竪琴は天空に輝き続けます。', stars:'ベガ（1等星・夏の大三角の頂点）', meaning:'竪琴' },
+  { id:'cassiopeia', name:'カシオペヤ座', latin:'Cassiopeia', english:'Cassiopeia', symbol:'👑', season:'秋', bright:'2等星', month:[9,10,11,12], story:'エチオピアの女王カシオペヤ。その美しさを誇り「娘アンドロメダは海のニンフより美しい」と豪語したため、神の怒りを買いました。罰として娘を海の怪物への生贄に差し出すことになりましたが、英雄ペルセウスが救出。女王自身は天の北極の周りを回り続けることになりました。', stars:'主要5星が2等星（W字形）', meaning:'エチオピアの女王' },
+  { id:'perseus', name:'ペルセウス座', latin:'Perseus', english:'Perseus', symbol:'🗡️', season:'秋', bright:'2等星', month:[10,11,12,1], story:'ゴルゴン三姉妹の長メドゥーサを退治した英雄。見た者を石に変えるメドゥーサを、ペルセウスは磨いた盾を鏡として使い、直接見ずに首を斬りました。飛ぶ馬ペガサスはその血から生まれました。その後、アンドロメダを怪物から救い、妻にしました。', stars:'アルゴル（変光星・悪魔の目）', meaning:'英雄ペルセウス' },
+  { id:'andromeda', name:'アンドロメダ座', latin:'Andromeda', english:'Andromeda', symbol:'⛓️', season:'秋', bright:'2等星', month:[9,10,11,12], story:'カシオペヤの娘アンドロメダ姫。母の自慢が神の怒りを招き、姫は海の怪物の生贄として岩に鎖で縛られました。そこへ飛来したペルセウスが姫を救い、二人は結ばれました。アンドロメダ座の方向には、地球から最も近い大銀河「アンドロメダ銀河」（M31）が存在します。', stars:'ミラク（2等星）', meaning:'アンドロメダ姫' },
+  { id:'ursamajor', name:'おおぐま座', latin:'Ursa Major', english:'Ursa Major', symbol:'🐻', season:'春', bright:'2等星', month:[1,2,3,4,5,6], story:'美しいニンフ、カリストの変身した姿。ゼウスに愛されたカリストは、嫉妬したゼウスの妻ヘラによって熊に変えられました。息子のアルカスが熊を射ようとした瞬間、ゼウスが二人を天空に引き上げ、親子の星座にしました。北斗七星はこの星座の一部で、北極星を探すガイドになります。', stars:'ドゥーベ・メラク（2等星）', meaning:'大きな熊' },
+  { id:'canis', name:'おおいぬ座', latin:'Canis Major', english:'Canis Major', symbol:'🐕', season:'冬', bright:'1等星', month:[12,1,2,3], story:'オリオンの狩猟犬の姿。忠実な二頭の猟犬のうちの大きな方で、主人の後を追って天空に輝きます。シリウスは全天で最も明るく見える恒星で、古代エジプトではナイル川の氾濫と農耕の季節を知らせる重要な星でした。「犬の星」「天狼星」とも呼ばれます。', stars:'シリウス（1等星・全天最輝星）', meaning:'大きな犬' },
+  { id:'gemini', name:'ふたご座', latin:'Gemini', english:'Gemini', symbol:'👬', season:'冬', bright:'1等星', month:[12,1,2,3], story:'双子の英雄カストルとポルクス。兄カストルは馬術の名人、弟ポルクスはボクシングの名手でした。大胆な冒険のすえカストルが命を落とすと、神の血を引くポルクスは自分の不死性を兄と分かち合いました。二人は天空に並んで輝き、船乗りの守護星として崇められました。', stars:'ポルックス（1等星）・カストル（2等星）', meaning:'双子' },
+  { id:'taurus', name:'おうし座', latin:'Taurus', english:'Taurus', symbol:'🐂', season:'冬', bright:'1等星', month:[11,12,1,2], story:'ゼウスが白い牛に変身してフェニキアの王女エウロパを誘拐した伝説。または「七姉妹」プレアデスとも関わり深く、その星団はこの星座の一部として輝きます。アルデバランは「赤い巨星」として有名で、日本では「すばる」（プレアデス星団）がこの星座の象徴として親しまれています。', stars:'アルデバラン（1等星）', meaning:'雄牛' },
+  { id:'aquarius', name:'みずがめ座', latin:'Aquarius', english:'Aquarius', symbol:'🏺', season:'秋', bright:'2等星', month:[9,10,11], story:'神々の酒宴に美酒を注ぐ少年ガニュメデスの姿。ゼウスに見初められた美少年で、鷹（わし座）によって天界に連れ去られ、不死の酒を注ぐ役目を与えられました。または大洪水をもたらした大地の神とも言われ、水瓶から注ぎ続ける水は生命の源を象徴します。', stars:'サダルスード（2等星）', meaning:'水を注ぐ者' },
+  { id:'piscis', name:'うお座', latin:'Pisces', english:'Pisces', symbol:'🐟', season:'冬', bright:'2等星', month:[2,3], story:'愛と美の女神アフロディテと息子エロスが変身した二匹の魚。大怪物テュポンから逃げるため、二人は魚に変身してナイル川に飛び込み、糸で結んで離れないようにしました。その仲睦まじい姿が星座になったと言われます。春分点が現在この星座にあります。', stars:'エタ・ピスキウム（3等星）', meaning:'魚たち' },
+  { id:'sagittarius', name:'いて座', latin:'Sagittarius', english:'Sagittarius', symbol:'🏹', season:'夏', bright:'2等星', month:[7,8,9], story:'賢者ケンタウロスのケイロンの姿。半人半馬の種族の中で唯一知恵と技芸を体現したケイロンは、英雄たちの師匠でした。誤ってヘラクレスの毒矢で傷つけられ、不死の身でありながら苦しみ続けたケイロンは、プロメテウスの解放と引き換えに死を選びました。弓の先は銀河の中心を指しています。', stars:'カウス・アウストラリス（2等星）', meaning:'弓を引く者' },
+  { id:'capricornus', name:'やぎ座', latin:'Capricornus', english:'Capricornus', symbol:'🐐', season:'秋', bright:'2等星', month:[8,9,10], story:'神々の宴に参加していたパン神が大怪物テュポンに驚き、魚に変身しようとして失敗し、半分だけ変わった奇妙な姿になった物語。上半身はヤギ、下半身は魚という独特の姿で天空に刻まれています。古代バビロニア時代から「海ヤギ」として知られる非常に古い星座です。', stars:'デネブ・アルギエディ（2等星）', meaning:'ヤギ（海ヤギ）' },
+  { id:'aries', name:'おひつじ座', latin:'Aries', english:'Aries', symbol:'🐏', season:'春', bright:'2等星', month:[3,4,5], story:'黄金の毛皮を持つ神聖な雄羊。英雄イアソンが黄金の羊毛を求めてアルゴ船で航海した伝説の宝物の持ち主です。この羊は翼を持ち、ヘルメスから贈られた天界の遣いでした。かつてここに春分点がありましたが、歳差運動によって現在の位置に移動しています。', stars:'ハマル（2等星）', meaning:'雄羊' },
+  { id:'libra', name:'てんびん座', latin:'Libra', english:'Libra', symbol:'⚖️', season:'春', bright:'2等星', month:[5,6,7], story:'正義の女神アストライアが持つ天秤。黄金時代には女神は地上に住み、人々を公正に裁いていました。しかし人間が堕落するにつれ天界に帰り、最後まで残った正義の象徴として天秤を持ったまま星座になりました。おとめ座に隣接し、かつてはさそり座の爪と考えられていました。', stars:'ズベン・エル・ゲヌビ（2等星）', meaning:'天秤' },
+];
+
+let activeFilters = { season: 'all', bright: 'all', read: 'all' };
+let tonightMode = false;
+
+function getFavorites() { return JSON.parse(localStorage.getItem('starFavorites') || '[]'); }
+function getReadList() { return JSON.parse(localStorage.getItem('starRead') || '[]'); }
+function toggleFavorite(id) {
+  const favs = getFavorites();
+  const idx = favs.indexOf(id);
+  if (idx > -1) favs.splice(idx, 1); else favs.push(id);
+  localStorage.setItem('starFavorites', JSON.stringify(favs));
+  renderCards();
+}
+function markRead(id) {
+  const reads = getReadList();
+  if (!reads.includes(id)) { reads.push(id); localStorage.setItem('starRead', JSON.stringify(reads)); }
+}
+
+function setFilter(type, val, btn) {
+  activeFilters[type] = val;
+  tonightMode = false;
+  document.getElementById('tonight-btn').classList.remove('bg-yellow-600','text-white');
+  document.getElementById('tonight-btn').classList.add('text-yellow-400','border-yellow-600');
+
+  const btnClass = type === 'season' ? 'season-btn' : type === 'bright' ? 'bright-btn' : 'read-btn';
+  document.querySelectorAll('.' + btnClass).forEach(b => {
+    b.classList.remove('bg-indigo-600');
+    b.setAttribute('aria-pressed', 'false');
+  });
+  btn.classList.add('bg-indigo-600');
+  btn.setAttribute('aria-pressed', 'true');
+  renderCards();
+}
+
+function filterTonight() {
+  tonightMode = !tonightMode;
+  const btn = document.getElementById('tonight-btn');
+  if (tonightMode) {
+    btn.classList.add('bg-yellow-600','text-white');
+    btn.classList.remove('text-yellow-400');
+  } else {
+    btn.classList.remove('bg-yellow-600','text-white');
+    btn.classList.add('text-yellow-400');
+  }
+  renderCards();
+}
+
+function getFilteredConstellations() {
+  const currentMonth = new Date().getMonth() + 1;
+  const reads = getReadList();
+  return CONSTELLATIONS.filter(c => {
+    if (activeFilters.season !== 'all' && c.season !== activeFilters.season) return false;
+    if (activeFilters.bright !== 'all' && c.bright !== activeFilters.bright) return false;
+    if (activeFilters.read === 'unread' && reads.includes(c.id)) return false;
+    if (tonightMode && !c.month.includes(currentMonth)) return false;
+    return true;
+  });
+}
+
+const seasonBg = { 春:'from-pink-900 to-rose-950', 夏:'from-blue-900 to-indigo-950', 秋:'from-orange-900 to-amber-950', 冬:'from-cyan-900 to-blue-950' };
+
+function renderCards() {
+  const filtered = getFilteredConstellations();
+  const favs = getFavorites();
+  const reads = getReadList();
+  const grid = document.getElementById('cards-grid');
+
+  if (filtered.length === 0) {
+    grid.innerHTML = '<div class="col-span-full text-center text-gray-500 py-16">条件に合う星座がありません</div>';
+    return;
+  }
+
+  grid.innerHTML = filtered.map(c => {
+    const isFav = favs.includes(c.id);
+    const isRead = reads.includes(c.id);
+    return `
+    <div class="card-container h-64 cursor-pointer" id="card-${c.id}" onclick="flipCard('${c.id}')" role="button" aria-label="${c.name}のカードをめくる" tabindex="0">
+      <div class="card-inner">
+        <div class="card-face bg-gradient-to-br ${seasonBg[c.season] || 'from-gray-800 to-gray-900'} border border-gray-700 p-4 flex flex-col items-center justify-center">
+          <div class="text-6xl mb-3">${c.symbol}</div>
+          <h3 class="text-xl font-bold text-yellow-300 text-center">${c.name}</h3>
+          <div class="text-xs text-gray-400 mt-1">${c.latin}</div>
+          <div class="flex gap-2 mt-2">
+            <span class="text-xs px-2 py-0.5 rounded-full bg-indigo-800">${c.season}</span>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-gray-700">${c.bright}</span>
+          </div>
+          ${isRead ? '<span class="mt-2 text-xs text-green-400">✓ 既読</span>' : ''}
+          <div class="mt-2 text-xs text-gray-500">クリックで神話を読む</div>
+        </div>
+        <div class="card-face card-back bg-gradient-to-br from-indigo-950 to-purple-950 border border-indigo-500 p-4 overflow-y-auto">
+          <div class="flex justify-between items-start mb-2">
+            <h3 class="text-lg font-bold text-yellow-300">${c.name}</h3>
+            <div class="flex gap-2">
+              <button onclick="toggleFav(event,'${c.id}')" class="text-xl ${isFav ? 'text-yellow-400' : 'text-gray-600'} hover:text-yellow-400 transition" aria-label="お気に入り登録">${isFav ? '★' : '☆'}</button>
+            </div>
+          </div>
+          <div class="text-xs text-gray-400 mb-2">${c.english} / ${c.latin}</div>
+          <p class="text-sm text-gray-300 leading-relaxed mb-3">${c.story}</p>
+          <div class="text-xs text-gray-400 border-t border-gray-700 pt-2">
+            <div>⭐ <span class="text-yellow-300">${c.stars}</span></div>
+            <div>意味: ${c.meaning}</div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function flipCard(id) {
+  const card = document.getElementById('card-' + id);
+  const isFlipping = card.classList.toggle('flipped');
+  if (isFlipping) markRead(id);
+}
+
+function toggleFav(e, id) {
+  e.stopPropagation();
+  toggleFavorite(id);
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.activeElement.getAttribute('role') === 'button') {
+    document.activeElement.click();
+  }
+});
+
+renderCards();
+</script>
+</body>
+</html>
